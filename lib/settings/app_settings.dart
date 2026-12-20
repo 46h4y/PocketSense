@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../l10n/app_localizations.dart';
+import '../models/models.dart' show Account;
 import '../utils/format.dart';
 
 /// Light or dark, or the device's choice. Black is dark with a pure-black
@@ -95,6 +96,20 @@ class AppSettings {
   static int? whatsNewSeen;
   static const _window = MethodChannel('pocketsense/window');
 
+  static final balanceAccounts = ValueNotifier<Set<String>>(const {});
+  static const _balanceKey = 'balanceAccountUids';
+
+  static Future<void> setBalanceAccounts(Set<String> uids) async {
+    await _prefs.setStringList(_balanceKey, uids.toList());
+    balanceAccounts.value = Set.unmodifiable(uids);
+  }
+
+  static int? selectedBalance(Iterable<Account> accounts) {
+    final selected = accounts.where((a) => !a.closed && balanceAccounts.value.contains(a.uid)).toList();
+    if (selected.length < 2) return null;
+    return selected.fold<int>(0, (sum, a) => sum + a.balanceFils);
+  }
+
   static final _prefs = SharedPreferencesAsync();
 
   static Future<void> load() async {
@@ -115,6 +130,7 @@ class AppSettings {
       widgetAmounts.value = await _prefs.getBool(_widgetAmountsKey) ?? false;
       widgetStyle.value = WidgetStyle.values.asNameMap()[await _prefs.getString(_widgetStyleKey)] ?? WidgetStyle.leather;
       appStyle.value = WidgetStyle.values.asNameMap()[await _prefs.getString(_appStyleKey)] ?? WidgetStyle.plain;
+      balanceAccounts.value = (await _prefs.getStringList(_balanceKey) ?? <String>[]).toSet();
       defaultAccount.value = await _prefs.getString(_defaultAccountKey);
       homeLayout.value = homeLayoutFrom(await _prefs.getStringList(_homeOrderKey), await _prefs.getStringList(_homeHiddenKey));
       currency.value = appCurrency = Currency.byCode(await _prefs.getString(_currencyKey)) ?? currencies.first;

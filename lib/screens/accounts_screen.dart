@@ -6,6 +6,7 @@ import '../l10n/l10n.dart';
 import '../models/models.dart';
 import '../security/amount_privacy.dart';
 import '../settings/manage_accounts_screen.dart';
+import '../settings/app_settings.dart';
 import '../utils/format.dart';
 import '../widgets/amount_field.dart';
 import '../widgets/data_aware.dart';
@@ -62,34 +63,16 @@ class _AccountsScreenState extends State<AccountsScreen> with DataAware {
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
-    final theme = Theme.of(context);
     final accounts = _accounts;
     final open = [for (final a in accounts ?? const <Account>[]) if (!a.closed) a];
-    final total = (accounts ?? const <Account>[]).fold(0, (sum, a) => sum + a.balanceFils);
     return Scaffold(
       appBar: AppBar(title: Text(l.accounts), actions: widget.tab ? const [AmountsButton(), SyncButton(), SettingsButton()] : null),
       body: accounts == null
           ? const LoadingView()
           : ListView(padding: const EdgeInsets.all(16), children: [
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(l.totalBalance, style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.outline)),
-                    const SizedBox(height: 4),
-                    Text(formatMoney(total), style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700)),
-                    const SizedBox(height: 6),
-                    Text(l.transferNotIncome, style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.outline)),
-                  ]),
-                ),
-              ),
-              const SizedBox(height: 12),
-              Card(
-                clipBehavior: Clip.antiAlias,
-                child: Column(children: [
-                  for (final a in open) AccountTile(account: a),
-                ]),
-              ),
+              AccountBars(accounts: accounts, allowDelete: true),
+              const SizedBox(height: 8),
+              Text(l.transferNotIncome, style: Theme.of(context).textTheme.bodySmall),
               const SizedBox(height: 16),
               Row(children: [
                 if (open.length > 1) ...[
@@ -115,6 +98,59 @@ class _AccountsScreenState extends State<AccountsScreen> with DataAware {
   }
 }
 
+class AccountBars extends StatelessWidget {
+  const AccountBars({super.key, required this.accounts, this.allowDelete = false});
+
+  final List<Account> accounts;
+  final bool allowDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final open = accounts.where((a) => !a.closed).toList();
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      for (final a in open)
+        Card(
+          margin: const EdgeInsets.only(bottom: 8),
+          clipBehavior: Clip.antiAlias,
+          child: Row(children: [
+            Expanded(child: AccountTile(account: a)),
+            if (allowDelete && open.length > 1)
+              IconButton(
+                tooltip: l.deleteAccount,
+                onPressed: () => removeAccount(context, a, accounts),
+                icon: const Icon(Icons.delete_outline),
+              ),
+          ]),
+        ),
+      if (open.length > 1)
+        ValueListenableBuilder(
+          valueListenable: AppSettings.balanceAccounts,
+          builder: (context, chosen, _) {
+            final total = AppSettings.selectedBalance(open);
+            void edit() => chooseBalanceAccounts(context, open);
+            if (total == null) {
+              return TextButton.icon(onPressed: edit, icon: const Icon(Icons.calculate_outlined), label: Text('${l.totalBalance} · ${l.chooseBalanceAccounts}'));
+            }
+            return Card(
+              margin: EdgeInsets.zero,
+              color: Theme.of(context).colorScheme.secondaryContainer,
+              child: ListTile(
+                onTap: edit,
+                title: Text(l.totalBalance),
+                subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(formatMoney(total), style: Theme.of(context).textTheme.titleLarge),
+                  Text(open.where((a) => chosen.contains(a.uid)).map((a) => a.name).join(' · ')),
+                ]),
+                trailing: IconButton(onPressed: edit, tooltip: l.chooseBalanceAccounts, icon: const Icon(Icons.tune)),
+              ),
+            );
+          },
+        ),
+    ]);
+  }
+}
+
 /// One account in a list: tap for its screen.
 class AccountTile extends StatelessWidget {
   const AccountTile({super.key, required this.account});
@@ -127,8 +163,10 @@ class AccountTile extends StatelessWidget {
     return ListTile(
       leading: accountAvatar(a.kind),
       title: Text(a.name),
-      subtitle: Text('${l.accountKind(a.kind)} · ${l.accountEntries(a.entries)}'),
-      trailing: Text(formatMoney(a.balanceFils), style: const TextStyle(fontWeight: FontWeight.w600)),
+      subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(formatMoney(a.balanceFils), style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600)),
+        Text('${l.accountKind(a.kind)} · ${l.accountEntries(a.entries)}'),
+      ]),
       onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AccountScreen(accountId: a.id))),
     );
   }

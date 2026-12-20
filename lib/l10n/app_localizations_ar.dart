@@ -10,6 +10,20 @@ class AppLocalizationsAr extends AppLocalizations {
   AppLocalizationsAr([String locale = 'ar']) : super(locale);
 
   @override
+  String get chooseBalanceAccounts => 'اختر الحسابات';
+
+  @override
+  String get balanceSelectionHint =>
+      'اختر حسابين على الأقل لعرض المجموع دون نقل الأموال. ألغِ جميع الاختيارات لإخفاء المجموع.';
+
+  @override
+  String get emptyAccountWarning => 'الحساب فارغ. لا يمكن التراجع عن الحذف.';
+
+  @override
+  String get accountRemovalHint =>
+      'أغلق الحساب للاحتفاظ بسجله أو اختر وجهة لنقل محتوياته قبل حذفه.';
+
+  @override
   String get appTitle => 'Pocket Sense';
 
   @override

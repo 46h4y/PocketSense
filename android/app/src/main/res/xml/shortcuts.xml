@@ -8,7 +8,7 @@
         <intent
             android:action="ace.software.pocketsense.ADD_EXPENSE"
             android:targetClass="ace.software.pocketsense.MainActivity"
-            android:targetPackage="ace.software.pocketsense" />
+            android:targetPackage="ace.software.pocketsense.personal" />
     </shortcut>
     <shortcut
         android:icon="@drawable/ic_shortcut_income"
@@ -17,7 +17,7 @@
         <intent
             android:action="ace.software.pocketsense.ADD_INCOME"
             android:targetClass="ace.software.pocketsense.MainActivity"
-            android:targetPackage="ace.software.pocketsense" />
+            android:targetPackage="ace.software.pocketsense.personal" />
     </shortcut>
     <shortcut
         android:icon="@drawable/ic_shortcut_voice"
@@ -26,6 +26,6 @@
         <intent
             android:action="ace.software.pocketsense.ADD_VOICE"
             android:targetClass="ace.software.pocketsense.MainActivity"
-            android:targetPackage="ace.software.pocketsense" />
+            android:targetPackage="ace.software.pocketsense.personal" />
     </shortcut>
 </shortcuts>

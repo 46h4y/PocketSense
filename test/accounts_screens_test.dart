@@ -19,11 +19,70 @@ void main() {
   setUp(() async {
     SharedPreferencesAsyncPlatform.instance = InMemorySharedPreferencesAsync.empty();
     AppSettings.defaultAccount.value = null;
+    AppSettings.balanceAccounts.value = {};
     await useSeededTestDb();
     addTearDown(() => maskAmounts = false);
   });
 
   Future<int> cashId(WidgetTester tester) async => (await tester.runAsync(() => repo.defaultAccountId()))!;
+
+  testWidgets('adding a second account asks before combining and cancel keeps both separate', (tester) async {
+    await pumpScreenWithDb(tester, const ManageAccountsScreen());
+    await tester.tap(find.text('New account'));
+    await settleWithDb(tester);
+    await tester.enterText(find.byType(TextFormField).first, 'Bank');
+    await tester.tap(find.text('Save'));
+    await settleWithDb(tester);
+    expect(find.byType(CheckboxListTile), findsNWidgets(2));
+    await tester.tap(find.text('Cancel'));
+    await settleWithDb(tester);
+    expect(find.text('Bank'), findsOneWidget);
+    expect(AppSettings.balanceAccounts.value, isEmpty);
+  });
+
+  testWidgets('choosing a total keeps two separate cards and never moves money', (tester) async {
+    await tester.runAsync(() => repo.insertAccount(name: 'Bank', kind: 'bank', openingFils: 42000));
+    await pumpScreenWithDb(tester, const AccountsScreen());
+    expect(find.byType(AccountTile), findsNWidgets(2));
+    expect(find.text('Total balance'), findsNothing);
+    await tester.tap(find.textContaining('Choose accounts'));
+    await tester.pumpAndSettle();
+    for (final tile in find.byType(CheckboxListTile).evaluate().toList()) {
+      await tester.tap(find.byElementPredicate((e) => e == tile));
+      await tester.pumpAndSettle();
+    }
+    await tester.tap(find.text('Save'));
+    await settleWithDb(tester);
+    expect(find.text('Total balance'), findsOneWidget);
+    expect(find.descendant(of: find.byType(AccountBars), matching: find.byType(Card)), findsNWidgets(3));
+    expect((await tester.runAsync(() => repo.accounts()))!.map((a) => a.balanceFils), [0, 42000]);
+  });
+
+  testWidgets('direct delete confirms an empty account and protects the last account', (tester) async {
+    await tester.runAsync(() => repo.insertAccount(name: 'Spare', kind: 'bank'));
+    await pumpScreenWithDb(tester, const AccountsScreen());
+    await tester.tap(find.byTooltip('Delete account').last);
+    await settleWithDb(tester);
+    expect(find.text('Move and delete'), findsNothing);
+    await tester.tap(find.widgetWithText(FilledButton, 'Delete account'));
+    await settleWithDb(tester);
+    expect((await tester.runAsync(() => repo.accounts()))!.single.name, 'Cash');
+    expect(find.byTooltip('Delete account'), findsNothing);
+  });
+
+  testWidgets('an account with money offers close or an explicit move', (tester) async {
+    await tester.runAsync(() => repo.insertAccount(name: 'Bank', kind: 'bank', openingFils: 42000));
+    await pumpScreenWithDb(tester, const AccountsScreen());
+    await tester.tap(find.byTooltip('Delete account').last);
+    await settleWithDb(tester);
+    expect(find.text('Close account'), findsOneWidget);
+    await tester.tap(find.text('Move and delete'));
+    await settleWithDb(tester);
+    expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Move and delete')).onPressed, isNull);
+    await tester.tap(find.text('Cancel'));
+    await settleWithDb(tester);
+    expect((await tester.runAsync(() => repo.accounts()))!.last.balanceFils, 42000);
+  });
 
   testWidgets('with only Cash, entry forms show no account field', (tester) async {
     await pumpScreenWithDb(tester, Scaffold(body: AccountField(value: null, onChanged: (_) {})));

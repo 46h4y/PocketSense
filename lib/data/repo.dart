@@ -814,6 +814,29 @@ class FinanceRepo {
     if (wasDefault && intoId != null) await setDefaultAccount(intoId);
   }
 
+  static const _emptyAccount = '''
+    SELECT id FROM accounts WHERE id = ? AND opening_fils = 0
+      AND NOT EXISTS (SELECT 1 FROM transactions WHERE account_id = accounts.id)
+      AND NOT EXISTS (SELECT 1 FROM recurring_expenses WHERE account_id = accounts.id)
+      AND NOT EXISTS (SELECT 1 FROM transfers WHERE from_account_id = accounts.id OR to_account_id = accounts.id)
+  ''';
+
+  Future<bool> isEmptyAccount(int id) async => (await (await _db).db.rawQuery(_emptyAccount, [id])).isNotEmpty;
+
+  Future<void> deleteEmptyAccount(int id) async {
+    final store = await _db;
+    final wasDefault = await defaultAccountId() == id;
+    await store.write((txn) async {
+      // Recheck after confirmation so a concurrent edit cannot lose history.
+      final other = await txn.query('accounts', columns: ['id'], where: 'closed = 0 AND id != ?', whereArgs: [id], limit: 1);
+      if (other.isEmpty || (await txn.rawQuery(_emptyAccount, [id])).isEmpty) {
+        throw StateError('Only an empty account with another open account can be deleted directly.');
+      }
+      await store.deleteIn(txn, 'accounts', id);
+    });
+    if (wasDefault) await setDefaultAccount(await defaultAccountId());
+  }
+
   /// Deletes an account. Nothing in it is lost: its entries, recurring
   /// items, transfers and opening balance move to [intoId] (transfers
   /// between the two would then go from an account to itself, so those

@@ -24,7 +24,7 @@
          is never backed up, so a restored database could not be opened.
          Settings → Backup (JSON export) is the way to move data. -->
     <application
-        android:label="Pocket Sense"
+        android:label="Pocket Sense Personal"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
         android:allowBackup="false"

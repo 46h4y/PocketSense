@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../data/repo.dart';
+import 'app_settings.dart';
 import '../l10n/l10n.dart';
 import '../models/models.dart';
 import '../screens/accounts_screen.dart';
@@ -71,7 +72,9 @@ class _ManageAccountsScreenState extends State<ManageAccountsScreen> with DataAw
                   ],
                 ]),
                 subtitle: Text('${l.accountKind(a.kind)} · ${formatMoney(a.balanceFils)}'),
-                trailing: const Icon(Icons.chevron_right),
+                trailing: open.length > 1
+                    ? IconButton(tooltip: l.deleteAccount, icon: const Icon(Icons.delete_outline), onPressed: () => removeAccount(context, a, accounts))
+                    : const Icon(Icons.chevron_right),
                 onTap: () => showAccountForm(context, existing: a),
               ),
           ]),
@@ -116,12 +119,19 @@ Future<void> showAccountForm(BuildContext context, {Account? existing}) async {
   );
   // Close and Delete run from here, not from the sheet: it's gone by the
   // time their dialogs answer, and a failure could no longer be shown.
-  if (existing == null || !context.mounted) return;
+  if (!context.mounted) return;
+  if (existing == null) {
+    if (action == 'created') {
+      final updated = await repo.accounts();
+      if (context.mounted) await chooseBalanceAccounts(context, updated);
+    }
+    return;
+  }
   switch (action) {
     case 'close':
       await _closeAccount(context, existing, accounts);
     case 'delete':
-      await _deleteAccount(context, existing, accounts);
+      await removeAccount(context, existing, accounts);
   }
 }
 
@@ -182,7 +192,7 @@ class _AccountFormState extends State<_AccountForm> {
         id = e.id;
       }
       if (_makeDefault && !widget.isDefault) await repo.setDefaultAccount(id);
-      if (mounted) Navigator.pop(context);
+      if (mounted) Navigator.pop(context, e == null ? 'created' : null);
     } catch (err) {
       if (!mounted) return;
       setState(() => _saving = false);
@@ -308,7 +318,47 @@ Future<void> _closeAccount(BuildContext context, Account a, List<Account> accoun
 
 /// Delete: everything in it moves to an account picked here, so nothing is
 /// lost; closing instead is offered first.
-Future<void> _deleteAccount(BuildContext context, Account a, List<Account> accounts) async {
+Future<void> removeAccount(BuildContext context, Account a, List<Account> accounts) async {
+  final repo = FinanceRepo();
+  final empty = await repo.isEmptyAccount(a.id);
+  if (!context.mounted) return;
+  if (empty) {
+    final confirmed = await showDialog<int>(
+      context: context,
+      builder: (ctx) => _TargetDialog(
+        title: ctx.l10n.deleteAccountTitle(a.name),
+        intro: ctx.l10n.emptyAccountWarning,
+        notes: const [],
+        targets: const [],
+        delta: 0,
+        confirm: ctx.l10n.deleteAccount,
+        danger: true,
+      ),
+    );
+    if (confirmed == null) return;
+    try {
+      await repo.deleteEmptyAccount(a.id);
+    } catch (e) {
+      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.l10n.saveFailed('$e'))));
+    }
+    return;
+  }
+  if (!a.closed) {
+    final move = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(ctx.l10n.deleteAccountTitle(a.name)),
+        content: Text(ctx.l10n.accountRemovalHint),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(ctx.l10n.cancel)),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(ctx.l10n.closeAccount)),
+          TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text(ctx.l10n.deleteAccountConfirm)),
+        ],
+      ),
+    );
+    if (!context.mounted || move == null) return;
+    if (!move) return _closeAccount(context, a, accounts);
+  }
   final targets = [for (final t in accounts) if (!t.closed && t.id != a.id) t];
   final into = await showDialog<int>(
     context: context,
@@ -356,7 +406,7 @@ class _TargetDialog extends StatefulWidget {
 }
 
 class _TargetDialogState extends State<_TargetDialog> {
-  late int? _into = widget.targets.firstOrNull?.id;
+  late int? _into = widget.danger ? null : widget.targets.firstOrNull?.id;
 
   @override
   Widget build(BuildContext context) {
@@ -396,4 +446,42 @@ class _TargetDialogState extends State<_TargetDialog> {
       ],
     );
   }
+}
+
+Future<void> chooseBalanceAccounts(BuildContext context, List<Account> accounts) async {
+  final open = accounts.where((a) => !a.closed).toList();
+  if (open.length < 2) return;
+  final chosen = open.map((a) => a.uid).where(AppSettings.balanceAccounts.value.contains).toSet();
+  final l = context.l10n;
+  final save = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, update) => AlertDialog(
+        title: Text(l.totalBalance),
+        scrollable: true,
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          Text(l.balanceSelectionHint),
+          for (final a in open)
+            CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(a.name),
+              subtitle: Text(formatMoney(a.balanceFils)),
+              value: chosen.contains(a.uid),
+              onChanged: (on) => update(() {
+                if (on == true) {
+                  chosen.add(a.uid);
+                } else {
+                  chosen.remove(a.uid);
+                }
+              }),
+            ),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(l.cancel)),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(l.save)),
+        ],
+      ),
+    ),
+  );
+  if (save == true) await AppSettings.setBalanceAccounts(chosen);
 }

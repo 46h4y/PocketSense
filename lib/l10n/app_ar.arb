@@ -1,5 +1,9 @@
 {
   "@@locale": "ar",
+  "chooseBalanceAccounts": "اختر الحسابات",
+  "balanceSelectionHint": "اختر حسابين على الأقل لعرض المجموع دون نقل الأموال. ألغِ جميع الاختيارات لإخفاء المجموع.",
+  "emptyAccountWarning": "الحساب فارغ. لا يمكن التراجع عن الحذف.",
+  "accountRemovalHint": "أغلق الحساب للاحتفاظ بسجله أو اختر وجهة لنقل محتوياته قبل حذفه.",
   "appTitle": "Pocket Sense",
   "cancel": "إلغاء",
   "delete": "حذف",

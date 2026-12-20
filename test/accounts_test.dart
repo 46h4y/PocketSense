@@ -26,6 +26,44 @@ void main() {
   Future<int> earn(int fils, {int? accountId}) =>
       repo.insertTransaction(amountFils: fils, type: 'income', date: day, description: 'y', accountId: accountId);
 
+  test('empty deletion refuses the last account and any transfer history', () async {
+    final cash = (await account('Cash')).id;
+    await expectLater(repo.deleteEmptyAccount(cash), throwsStateError);
+    final bank = await repo.insertAccount(name: 'Bank', kind: 'bank', openingFils: 0);
+    final spare = await repo.insertAccount(name: 'Spare', kind: 'cash', openingFils: 0);
+    await repo.deleteEmptyAccount(spare);
+    expect(await repo.accounts(), hasLength(2));
+    await repo.insertTransfer(fromId: cash, toId: bank, amountFils: 200, date: day);
+    await repo.insertTransfer(fromId: bank, toId: cash, amountFils: 200, date: day);
+    await expectLater(repo.deleteEmptyAccount(bank), throwsStateError);
+    expect(await repo.transfers(), hasLength(2));
+  });
+
+  test('recurring items and offsetting entries block direct deletion', () async {
+    final bank = await repo.insertAccount(name: 'Bank', kind: 'bank');
+    await repo.insertRecurring(description: 'Rent', amountFils: 100, frequency: 'monthly', anchorDate: day, accountId: bank);
+    await expectLater(repo.deleteEmptyAccount(bank), throwsStateError);
+    final cash = (await account('Cash')).id;
+    await spend(100, accountId: cash);
+    await earn(100, accountId: cash);
+    await expectLater(repo.deleteEmptyAccount(cash), throwsStateError);
+  });
+
+  test('total is opt-in, skips unselected and closed accounts, and remembers UIDs', () async {
+    await repo.insertAccount(name: 'Bank', kind: 'bank', openingFils: 500);
+    await repo.insertAccount(name: 'Spare', kind: 'cash', openingFils: 900);
+    final cash = await account('Cash'), bank = await account('Bank');
+    await spend(100, accountId: cash.id);
+    await AppSettings.setBalanceAccounts({cash.uid});
+    expect(AppSettings.selectedBalance(await repo.accounts()), isNull);
+    await AppSettings.setBalanceAccounts({cash.uid, bank.uid});
+    AppSettings.balanceAccounts.value = {};
+    await AppSettings.load();
+    expect(AppSettings.selectedBalance(await repo.accounts()), 400);
+    await repo.closeAccount(bank.id, intoId: cash.id);
+    expect(AppSettings.selectedBalance(await repo.accounts()), isNull);
+  });
+
   test('everyone starts with one account, Cash, the default; entries go into it', () async {
     final accounts = await repo.accounts();
     expect([for (final a in accounts) (a.name, a.uid, a.kind)], [('Cash', LocalStore.cashUid, 'cash')]);

@@ -1,5 +1,9 @@
 {
   "@@locale": "en",
+  "chooseBalanceAccounts": "Choose accounts",
+  "balanceSelectionHint": "Select two or more accounts to show a total. This does not move money. Clear all to hide the total.",
+  "emptyAccountWarning": "This account is empty. Deleting it cannot be undone.",
+  "accountRemovalHint": "Close this account to keep its history, or choose where to move its contents before deleting it.",
   "appTitle": "Pocket Sense",
   "cancel": "Cancel",
   "delete": "Delete",

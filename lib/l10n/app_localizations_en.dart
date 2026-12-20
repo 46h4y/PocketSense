@@ -10,6 +10,21 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get chooseBalanceAccounts => 'Choose accounts';
+
+  @override
+  String get balanceSelectionHint =>
+      'Select two or more accounts to show a total. This does not move money. Clear all to hide the total.';
+
+  @override
+  String get emptyAccountWarning =>
+      'This account is empty. Deleting it cannot be undone.';
+
+  @override
+  String get accountRemovalHint =>
+      'Close this account to keep its history, or choose where to move its contents before deleting it.';
+
+  @override
   String get appTitle => 'Pocket Sense';
 
   @override
