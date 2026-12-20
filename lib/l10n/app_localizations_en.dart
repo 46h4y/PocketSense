@@ -22,7 +22,16 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get accountRemovalHint =>
-      'Close this account to keep its history, or choose where to move its contents before deleting it.';
+      'Close to keep the history without moving money. Move and delete transfers the balance, entries and recurring items to another account.';
+
+  @override
+  String get closedOnly => 'Closed only';
+
+  @override
+  String get totalHistory => 'Total balance history';
+
+  @override
+  String get historyDestination => 'Show history in';
 
   @override
   String get appTitle => 'Pocket Sense';
@@ -2093,7 +2102,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get closedAccountsNote =>
-      'Closed accounts keep their history, so past charts and totals don\'t change. They\'re hidden from Home, the account pickers and Transfer.';
+      'Reopening restores the balance. Recurring items stay paused until you resume them.';
 
   @override
   String get lastAccountNote =>
@@ -2104,7 +2113,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get closeAccountHint =>
-      'Keeps its history. Hides it from Home, pickers and Transfer.';
+      'Remove the balance from active totals and pause recurring items. History stays under Closed.';
 
   @override
   String closeAccountTitle(String name) {
@@ -2113,12 +2122,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String closeAccountMoney(String name, String amount) {
-    return '$name still holds $amount. It moves, as a transfer, to:';
+    return '$name still holds $amount. Closing removes this amount from active balances. No money will move.';
   }
 
   @override
   String closeAccountOwes(String name, String amount) {
-    return '$name owes $amount. Pay it off, as a transfer, from:';
+    return '$name owes $amount. Closing hides this debt from active balances. It does not pay it off.';
   }
 
   @override
@@ -2126,15 +2135,15 @@ class AppLocalizationsEn extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'Its $count recurring items move there too.',
-      one: 'Its recurring item moves there too.',
+      other: '$count recurring items will pause.',
+      one: 'One recurring item will pause.',
     );
     return '$_temp0';
   }
 
   @override
   String get closeAccountKeeps =>
-      'Its entries stay in your history and charts. You can reopen it in Settings → Accounts.';
+      'History stays under Closed. You can also show it elsewhere on this device without changing balances.';
 
   @override
   String get closeAccountConfirm => 'Close';
@@ -2162,7 +2171,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deleteAccountNoUndo =>
-      'This can\'t be undone, here or on your paired devices. Just stopped using it? Close it instead.';
+      'This cannot be undone here or on your paired devices.';
 
   @override
   String get deleteAccountConfirm => 'Move and delete';

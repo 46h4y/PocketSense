@@ -21,7 +21,16 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get accountRemovalHint =>
-      'أغلق الحساب للاحتفاظ بسجله أو اختر وجهة لنقل محتوياته قبل حذفه.';
+      'أغلق الحساب لحفظ السجل دون نقل المال. ينقل خيار النقل والحذف الرصيد والقيود والعمليات المتكررة إلى حساب آخر.';
+
+  @override
+  String get closedOnly => 'الحسابات المغلقة فقط';
+
+  @override
+  String get totalHistory => 'سجل الرصيد الإجمالي';
+
+  @override
+  String get historyDestination => 'عرض السجل في';
 
   @override
   String get appTitle => 'Pocket Sense';
@@ -2141,7 +2150,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get closedAccountsNote =>
-      'تحتفظ الحسابات المغلقة بسجلها، فلا تتغير المخططات والمجاميع السابقة. وتختفي من الرئيسية وقوائم اختيار الحساب والتحويل.';
+      'تعود الأرصدة عند إعادة الفتح. تبقى العمليات المتكررة متوقفة حتى تستأنفها.';
 
   @override
   String get lastAccountNote =>
@@ -2152,7 +2161,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get closeAccountHint =>
-      'يحتفظ بسجله، ويختفي من الرئيسية وقوائم الاختيار والتحويل.';
+      'استبعاد الرصيد من الإجمالي وإيقاف العمليات المتكررة مؤقتًا. يبقى السجل ضمن الحسابات المغلقة.';
 
   @override
   String closeAccountTitle(String name) {
@@ -2161,31 +2170,22 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String closeAccountMoney(String name, String amount) {
-    return 'ما زال في $name مبلغ $amount. يُنقل، كتحويل، إلى:';
+    return 'في $name رصيد قدره $amount. سيُستبعد هذا المبلغ من الأرصدة النشطة دون نقل أي أموال.';
   }
 
   @override
   String closeAccountOwes(String name, String amount) {
-    return 'على $name دين $amount. يُسدّد، كتحويل، من:';
+    return 'على $name دين قدره $amount. سيُستبعد من الأرصدة النشطة دون سداده.';
   }
 
   @override
   String closeAccountRecurring(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: 'وتنتقل إليه حركاته المتكررة الـ$count أيضًا.',
-      many: 'وتنتقل إليه حركاته المتكررة الـ$count أيضًا.',
-      few: 'وتنتقل إليه حركاته المتكررة الـ$count أيضًا.',
-      two: 'وتنتقل إليه حركتاه المتكررتان أيضًا.',
-      one: 'وتنتقل إليه حركته المتكررة أيضًا.',
-    );
-    return '$_temp0';
+    return 'سيتم إيقاف العمليات المتكررة مؤقتًا وعددها $count.';
   }
 
   @override
   String get closeAccountKeeps =>
-      'تبقى حركاته في سجلك ومخططاتك، ويمكنك إعادة فتحه من الإعدادات ← الحسابات.';
+      'يبقى السجل ضمن الحسابات المغلقة. يمكنك عرضه أيضًا في مكان آخر على هذا الجهاز دون تغيير الأرصدة.';
 
   @override
   String get closeAccountConfirm => 'إغلاق';
@@ -2218,7 +2218,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get deleteAccountNoUndo =>
-      'لا يمكن التراجع عن هذا، هنا أو على أجهزتك المقترنة. توقفت عن استخدامه فقط؟ أغلقه بدلًا من ذلك.';
+      'لا يمكن التراجع عن هذا الإجراء هنا أو على أجهزتك المقترنة.';
 
   @override
   String get deleteAccountConfirm => 'نقل وحذف';

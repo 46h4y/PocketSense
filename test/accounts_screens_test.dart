@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pocket_sense/data/repo.dart';
+import 'package:pocket_sense/models/models.dart' show Account;
 import 'package:pocket_sense/screens/accounts_screen.dart';
 import 'package:pocket_sense/screens/dashboard_screen.dart';
 import 'package:pocket_sense/settings/app_settings.dart';
@@ -26,6 +27,59 @@ void main() {
 
   Future<int> cashId(WidgetTester tester) async => (await tester.runAsync(() => repo.defaultAccountId()))!;
 
+  testWidgets('balance rows fit compact, landscape and enlarged dark layouts', (tester) async {
+    await tester.runAsync(() => repo.insertAccount(name: 'Everyday savings', kind: 'bank', openingFils: 123456789));
+    final accounts = (await tester.runAsync(() => repo.accounts()))!;
+    AppSettings.balanceAccounts.value = accounts.map((a) => a.uid).toSet();
+    for (final (width, scale, dark) in [(375.0, 1.0, false), (760.0, 1.0, false), (360.0, 2.0, true)]) {
+      await pumpScreenWithDb(tester, Scaffold(
+        body: SingleChildScrollView(
+          child: Theme(
+            data: dark ? ThemeData.dark() : ThemeData.light(),
+            child: MediaQuery(
+              data: MediaQueryData(textScaler: TextScaler.linear(scale), disableAnimations: true),
+              child: Card(child: AccountBars(accounts: accounts, allowDelete: true)),
+            ),
+          ),
+        ),
+      ));
+      tester.view.physicalSize = Size(width * 2.7, (width > 500 ? 375 : 800) * 2.7);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(tester.getSize(find.byTooltip('Delete account').first).width, greaterThanOrEqualTo(48));
+      expect(tester.getTopLeft(find.text('Total balance')).dx, tester.getTopLeft(find.text('Cash')).dx);
+    }
+  });
+
+  testWidgets('total history includes archived entries without counting the same transfer twice', (tester) async {
+    await tester.runAsync(() async {
+      final cash = await repo.defaultAccountId();
+      final bank = await repo.insertAccount(name: 'Bank', kind: 'bank');
+      final spare = await repo.insertAccount(name: 'Travel', kind: 'cash');
+      await repo.insertTransaction(accountId: spare, type: 'income', amountFils: 3000, date: day, description: 'Refund');
+      await repo.insertTransfer(fromId: cash, toId: bank, amountFils: 100, date: day, note: 'Once');
+      await AppSettings.setBalanceAccounts((await repo.accounts()).map((a) => a.uid).toSet());
+      await repo.closeAccount(spare, historyTarget: Account.totalHistory);
+    });
+    await pumpScreenWithDb(tester, const AccountsScreen());
+    await tester.tap(find.text('Total balance'));
+    await settleWithDb(tester);
+    expect(find.text('Refund'), findsOneWidget);
+    expect(find.textContaining('Travel (closed)'), findsOneWidget);
+    expect(find.textContaining('Once'), findsOneWidget);
+  });
+
+  testWidgets('archived history remains reachable without a combined balance', (tester) async {
+    await tester.runAsync(() async {
+      final bank = await repo.insertAccount(name: 'Bank', kind: 'bank');
+      await repo.closeAccount(bank, historyTarget: Account.totalHistory);
+    });
+    await pumpScreenWithDb(tester, const AccountsScreen());
+    await tester.tap(find.text('Total balance history'));
+    await settleWithDb(tester);
+    expect(find.text('No transactions yet'), findsOneWidget);
+  });
+
   testWidgets('adding a second account asks before combining and cancel keeps both separate', (tester) async {
     await pumpScreenWithDb(tester, const ManageAccountsScreen());
     await tester.tap(find.text('New account'));
@@ -40,7 +94,7 @@ void main() {
     expect(AppSettings.balanceAccounts.value, isEmpty);
   });
 
-  testWidgets('choosing a total keeps two separate cards and never moves money', (tester) async {
+  testWidgets('account rows and total share a single card and align without moving money', (tester) async {
     await tester.runAsync(() => repo.insertAccount(name: 'Bank', kind: 'bank', openingFils: 42000));
     await pumpScreenWithDb(tester, const AccountsScreen());
     expect(find.byType(AccountTile), findsNWidgets(2));
@@ -54,7 +108,12 @@ void main() {
     await tester.tap(find.text('Save'));
     await settleWithDb(tester);
     expect(find.text('Total balance'), findsOneWidget);
-    expect(find.descendant(of: find.byType(AccountBars), matching: find.byType(Card)), findsNWidgets(3));
+    final group = find.ancestor(of: find.byType(AccountBars), matching: find.byType(Card));
+    expect(group, findsOneWidget);
+    expect(find.descendant(of: group, matching: find.text('Total balance')), findsOneWidget);
+    final labels = ['Cash', 'Bank', 'Total balance'].map((s) => tester.getTopLeft(find.text(s))).toList();
+    expect(labels.map((p) => p.dx).toSet(), hasLength(1));
+    expect(labels[2].dy - labels[1].dy, closeTo(labels[1].dy - labels[0].dy, 1));
     expect((await tester.runAsync(() => repo.accounts()))!.map((a) => a.balanceFils), [0, 42000]);
   });
 
@@ -106,7 +165,7 @@ void main() {
     expect(picked, isNot(visa));
   });
 
-  testWidgets('Home masks account balances; closing one shows the real amount it moves, even under Hide amounts', (tester) async {
+  testWidgets('Home masks account balances; closing warns and links history without moving money', (tester) async {
     final cash = await cashId(tester);
     await tester.runAsync(() async {
       await repo.insertAccount(name: 'Arab Bank', kind: 'bank');
@@ -127,12 +186,17 @@ void main() {
     await tester.tap(find.text('Close account'));
     await settleWithDb(tester);
     expect(find.textContaining('Cash still holds ${formatMoney(185500, showHidden: true)}'), findsOneWidget);
+    await tester.tap(find.text('Arab Bank').last);
+    await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'Close'));
     await settleWithDb(tester);
 
     final accounts = (await tester.runAsync(() => repo.accounts()))!;
-    expect([for (final a in accounts) (a.name, a.closed, a.balanceFils)], [('Arab Bank', false, 185500), ('Cash', true, 0)]);
-    expect((await tester.runAsync(() => repo.defaultAccountId())), accounts.first.id, reason: 'Cash was the default: Arab Bank took over');
+    expect([for (final a in accounts) (a.name, a.closed, a.balanceFils)], [('Arab Bank', false, 0), ('Cash', true, 185500)]);
+    expect((await tester.runAsync(() => repo.defaultAccountId())), accounts.first.id);
+    await pumpScreenWithDb(tester, AccountScreen(accountId: accounts.first.id));
+    expect(find.text('x'), findsOneWidget);
+    expect(find.textContaining('Cash (closed)'), findsOneWidget);
   });
 
   testWidgets('a transfer from the Accounts screen moves money without touching the totals', (tester) async {

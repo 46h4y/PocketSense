@@ -3,7 +3,10 @@
   "chooseBalanceAccounts": "Choose accounts",
   "balanceSelectionHint": "Select two or more accounts to show a total. This does not move money. Clear all to hide the total.",
   "emptyAccountWarning": "This account is empty. Deleting it cannot be undone.",
-  "accountRemovalHint": "Close this account to keep its history, or choose where to move its contents before deleting it.",
+  "accountRemovalHint": "Close to keep the history without moving money. Move and delete transfers the balance, entries and recurring items to another account.",
+  "closedOnly": "Closed only",
+  "totalHistory": "Total balance history",
+  "historyDestination": "Show history in",
   "appTitle": "Pocket Sense",
   "cancel": "Cancel",
   "delete": "Delete",
@@ -1241,10 +1244,10 @@
     }
   },
   "reopen": "Reopen",
-  "closedAccountsNote": "Closed accounts keep their history, so past charts and totals don't change. They're hidden from Home, the account pickers and Transfer.",
+  "closedAccountsNote": "Reopening restores the balance. Recurring items stay paused until you resume them.",
   "lastAccountNote": "You need at least one open account, so this one stays.",
   "closeAccount": "Close account",
-  "closeAccountHint": "Keeps its history. Hides it from Home, pickers and Transfer.",
+  "closeAccountHint": "Remove the balance from active totals and pause recurring items. History stays under Closed.",
   "closeAccountTitle": "Close {name}?",
   "@closeAccountTitle": {
     "placeholders": {
@@ -1253,7 +1256,7 @@
       }
     }
   },
-  "closeAccountMoney": "{name} still holds {amount}. It moves, as a transfer, to:",
+  "closeAccountMoney": "{name} still holds {amount}. Closing removes this amount from active balances. No money will move.",
   "@closeAccountMoney": {
     "placeholders": {
       "name": {
@@ -1264,7 +1267,7 @@
       }
     }
   },
-  "closeAccountOwes": "{name} owes {amount}. Pay it off, as a transfer, from:",
+  "closeAccountOwes": "{name} owes {amount}. Closing hides this debt from active balances. It does not pay it off.",
   "@closeAccountOwes": {
     "placeholders": {
       "name": {
@@ -1275,7 +1278,7 @@
       }
     }
   },
-  "closeAccountRecurring": "{count, plural, =1{Its recurring item moves there too.} other{Its {count} recurring items move there too.}}",
+  "closeAccountRecurring": "{count, plural, =1{One recurring item will pause.} other{{count} recurring items will pause.}}",
   "@closeAccountRecurring": {
     "placeholders": {
       "count": {
@@ -1283,7 +1286,7 @@
       }
     }
   },
-  "closeAccountKeeps": "Its entries stay in your history and charts. You can reopen it in Settings → Accounts.",
+  "closeAccountKeeps": "History stays under Closed. You can also show it elsewhere on this device without changing balances.",
   "closeAccountConfirm": "Close",
   "deleteAccount": "Delete account",
   "deleteAccountTitle": "Delete {name}?",
@@ -1302,7 +1305,7 @@
       }
     }
   },
-  "deleteAccountNoUndo": "This can't be undone, here or on your paired devices. Just stopped using it? Close it instead.",
+  "deleteAccountNoUndo": "This cannot be undone here or on your paired devices.",
   "deleteAccountConfirm": "Move and delete",
   "becomesDefaultIfDefault": "If this was your default account, {name} becomes the default.",
   "@becomesDefaultIfDefault": {

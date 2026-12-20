@@ -116,8 +116,26 @@ abstract class AppLocalizations {
   /// No description provided for @accountRemovalHint.
   ///
   /// In en, this message translates to:
-  /// **'Close this account to keep its history, or choose where to move its contents before deleting it.'**
+  /// **'Close to keep the history without moving money. Move and delete transfers the balance, entries and recurring items to another account.'**
   String get accountRemovalHint;
+
+  /// No description provided for @closedOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Closed only'**
+  String get closedOnly;
+
+  /// No description provided for @totalHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Total balance history'**
+  String get totalHistory;
+
+  /// No description provided for @historyDestination.
+  ///
+  /// In en, this message translates to:
+  /// **'Show history in'**
+  String get historyDestination;
 
   /// No description provided for @appTitle.
   ///
@@ -3236,7 +3254,7 @@ abstract class AppLocalizations {
   /// No description provided for @closedAccountsNote.
   ///
   /// In en, this message translates to:
-  /// **'Closed accounts keep their history, so past charts and totals don\'t change. They\'re hidden from Home, the account pickers and Transfer.'**
+  /// **'Reopening restores the balance. Recurring items stay paused until you resume them.'**
   String get closedAccountsNote;
 
   /// No description provided for @lastAccountNote.
@@ -3254,7 +3272,7 @@ abstract class AppLocalizations {
   /// No description provided for @closeAccountHint.
   ///
   /// In en, this message translates to:
-  /// **'Keeps its history. Hides it from Home, pickers and Transfer.'**
+  /// **'Remove the balance from active totals and pause recurring items. History stays under Closed.'**
   String get closeAccountHint;
 
   /// No description provided for @closeAccountTitle.
@@ -3266,25 +3284,25 @@ abstract class AppLocalizations {
   /// No description provided for @closeAccountMoney.
   ///
   /// In en, this message translates to:
-  /// **'{name} still holds {amount}. It moves, as a transfer, to:'**
+  /// **'{name} still holds {amount}. Closing removes this amount from active balances. No money will move.'**
   String closeAccountMoney(String name, String amount);
 
   /// No description provided for @closeAccountOwes.
   ///
   /// In en, this message translates to:
-  /// **'{name} owes {amount}. Pay it off, as a transfer, from:'**
+  /// **'{name} owes {amount}. Closing hides this debt from active balances. It does not pay it off.'**
   String closeAccountOwes(String name, String amount);
 
   /// No description provided for @closeAccountRecurring.
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, =1{Its recurring item moves there too.} other{Its {count} recurring items move there too.}}'**
+  /// **'{count, plural, =1{One recurring item will pause.} other{{count} recurring items will pause.}}'**
   String closeAccountRecurring(int count);
 
   /// No description provided for @closeAccountKeeps.
   ///
   /// In en, this message translates to:
-  /// **'Its entries stay in your history and charts. You can reopen it in Settings → Accounts.'**
+  /// **'History stays under Closed. You can also show it elsewhere on this device without changing balances.'**
   String get closeAccountKeeps;
 
   /// No description provided for @closeAccountConfirm.
@@ -3314,7 +3332,7 @@ abstract class AppLocalizations {
   /// No description provided for @deleteAccountNoUndo.
   ///
   /// In en, this message translates to:
-  /// **'This can\'t be undone, here or on your paired devices. Just stopped using it? Close it instead.'**
+  /// **'This cannot be undone here or on your paired devices.'**
   String get deleteAccountNoUndo;
 
   /// No description provided for @deleteAccountConfirm.

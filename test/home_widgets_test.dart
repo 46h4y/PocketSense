@@ -8,9 +8,9 @@ import 'package:pocket_sense/utils/home_widgets.dart';
 void main() {
   setUpAll(() => initializeDateFormatting());
   final l = lookupAppLocalizations(const Locale('en'));
-  Account account(String uid, String name, int balance) =>
-      Account(id: uid.hashCode, uid: uid, name: name, kind: 'bank', openingFils: 0, closed: false, balanceFils: balance, entries: 0);
-  final accounts = [account('cash', 'Cash', 12500), account('bank', 'Arab Bank', 1000000)];
+  Account account(String uid, String name, int balance, {bool closed = false}) =>
+      Account(id: uid.hashCode, uid: uid, name: name, kind: 'bank', openingFils: 0, closed: closed, balanceFils: balance, entries: 0);
+  final accounts = [account('cash', 'Cash', 12500), account('bank', 'Arab Bank', 1000000), account('old', 'Old', 1234, closed: true)];
 
   List<Map<String, Object?>> views({required bool amounts}) => HomeWidgets.views(
         l: l,

@@ -380,6 +380,7 @@ class Account {
     required this.name,
     required this.kind,
     required this.openingFils,
+    this.historyTarget,
     required this.closed,
     required this.balanceFils,
     required this.entries,
@@ -397,6 +398,10 @@ class Account {
 
   /// Closed: kept with its history, hidden from Home, pickers and Transfer.
   final bool closed;
+
+  /// Optional local history view. Original entries stay in this closed account.
+  final String? historyTarget;
+  static const totalHistory = '@total';
 
   /// Opening balance + income − spending + transfers in − transfers out.
   /// Negative for a card that's owed.

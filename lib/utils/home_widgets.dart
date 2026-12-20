@@ -147,7 +147,7 @@ abstract final class HomeWidgets {
     required Map<int, String?> account,
   }) {
     String money(int fils) => amounts ? formatMoney(fils, locale: l.localeName, showHidden: true) : '•••';
-    final total = accounts.fold(0, (sum, a) => sum + a.balanceFils);
+    final total = accounts.where((a) => !a.closed).fold(0, (sum, a) => sum + a.balanceFils);
     return [
       for (final id in overview)
         {
@@ -163,7 +163,7 @@ abstract final class HomeWidgets {
           if (!amounts) 'hint': l.widgetAmountsHint,
         },
       for (final MapEntry(key: id, value: uid) in account.entries)
-        if (accounts.where((a) => a.uid == uid).firstOrNull case final a?)
+        if (accounts.where((a) => !a.closed && a.uid == uid).firstOrNull case final a?)
           {'id': id, 'label': a.name, 'amount': money(a.balanceFils), 'hidden': !amounts}
         else
           {'id': id, 'label': l.widgetChooseAccount, 'amount': '', 'choose': true},

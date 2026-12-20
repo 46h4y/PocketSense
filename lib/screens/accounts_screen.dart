@@ -70,7 +70,7 @@ class _AccountsScreenState extends State<AccountsScreen> with DataAware {
       body: accounts == null
           ? const LoadingView()
           : ListView(padding: const EdgeInsets.all(16), children: [
-              AccountBars(accounts: accounts, allowDelete: true),
+              Card(margin: EdgeInsets.zero, clipBehavior: Clip.antiAlias, child: AccountBars(accounts: accounts, allowDelete: true)),
               const SizedBox(height: 8),
               Text(l.transferNotIncome, style: Theme.of(context).textTheme.bodySmall),
               const SizedBox(height: 16),
@@ -108,66 +108,108 @@ class AccountBars extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = context.l10n;
     final open = accounts.where((a) => !a.closed).toList();
+    final hasHistory = accounts.any((a) => a.closed && a.historyTarget == Account.totalHistory);
+    void history() => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AccountScreen.total()));
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      for (final a in open)
-        Card(
-          margin: const EdgeInsets.only(bottom: 8),
-          clipBehavior: Clip.antiAlias,
-          child: Row(children: [
-            Expanded(child: AccountTile(account: a)),
-            if (allowDelete && open.length > 1)
-              IconButton(
-                tooltip: l.deleteAccount,
-                onPressed: () => removeAccount(context, a, accounts),
-                icon: const Icon(Icons.delete_outline),
-              ),
-          ]),
+      for (final a in open) ...[
+        if (a != open.first) const Divider(height: 1, indent: 16, endIndent: 16),
+        AccountTile(
+          account: a,
+          onDelete: allowDelete && open.length > 1 ? () => removeAccount(context, a, accounts) : null,
         ),
-      if (open.length > 1)
+      ],
+      if (open.length > 1 || hasHistory) ...[
+        const Divider(height: 1, indent: 16, endIndent: 16),
         ValueListenableBuilder(
           valueListenable: AppSettings.balanceAccounts,
           builder: (context, chosen, _) {
             final total = AppSettings.selectedBalance(open);
             void edit() => chooseBalanceAccounts(context, open);
             if (total == null) {
-              return TextButton.icon(onPressed: edit, icon: const Icon(Icons.calculate_outlined), label: Text('${l.totalBalance} · ${l.chooseBalanceAccounts}'));
+              return Wrap(alignment: WrapAlignment.center, children: [
+                if (open.length > 1)
+                  TextButton.icon(onPressed: edit, icon: const Icon(Icons.calculate_outlined), label: Text('${l.totalBalance} · ${l.chooseBalanceAccounts}')),
+                if (hasHistory) TextButton.icon(onPressed: history, icon: const Icon(Icons.history), label: Text(l.totalHistory)),
+              ]);
             }
-            return Card(
-              margin: EdgeInsets.zero,
-              color: Theme.of(context).colorScheme.secondaryContainer,
-              child: ListTile(
-                onTap: edit,
-                title: Text(l.totalBalance),
-                subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(formatMoney(total), style: Theme.of(context).textTheme.titleLarge),
-                  Text(open.where((a) => chosen.contains(a.uid)).map((a) => a.name).join(' · ')),
-                ]),
-                trailing: IconButton(onPressed: edit, tooltip: l.chooseBalanceAccounts, icon: const Icon(Icons.tune)),
+            final colors = Theme.of(context).colorScheme;
+            return _BalanceRow(
+              leading: CircleAvatar(
+                radius: 20,
+                backgroundColor: colors.primaryContainer,
+                child: Icon(Icons.calculate_outlined, size: 20, color: colors.onPrimaryContainer),
               ),
+              label: l.totalBalance,
+              amount: total,
+              detail: open.where((a) => chosen.contains(a.uid)).map((a) => a.name).join(' · '),
+              onTap: history,
+              trailing: IconButton(tooltip: l.chooseBalanceAccounts, onPressed: edit, icon: const Icon(Icons.tune, size: 20)),
             );
           },
         ),
+      ],
     ]);
   }
 }
 
-/// One account in a list: tap for its screen.
 class AccountTile extends StatelessWidget {
-  const AccountTile({super.key, required this.account});
+  const AccountTile({super.key, required this.account, this.onDelete});
   final Account account;
+  final VoidCallback? onDelete;
 
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
     final a = account;
-    return ListTile(
+    return _BalanceRow(
       leading: accountAvatar(a.kind),
-      title: Text(a.name),
-      subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(formatMoney(a.balanceFils), style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600)),
-        Text('${l.accountKind(a.kind)} · ${l.accountEntries(a.entries)}'),
-      ]),
+      label: a.name,
+      amount: a.balanceFils,
+      detail: '${l.accountKind(a.kind)} · ${l.accountEntries(a.entries)}',
       onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AccountScreen(accountId: a.id))),
+      trailing: onDelete == null
+          ? const Icon(Icons.chevron_right, size: 20)
+          : IconButton(tooltip: l.deleteAccount, onPressed: onDelete, icon: const Icon(Icons.delete_outline)),
+    );
+  }
+}
+
+class _BalanceRow extends StatelessWidget {
+  const _BalanceRow({required this.leading, required this.label, required this.amount, required this.detail, required this.onTap, required this.trailing});
+
+  final Widget leading;
+  final String label;
+  final int amount;
+  final String detail;
+  final VoidCallback onTap;
+  final Widget trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsetsDirectional.fromSTEB(16, 12, 8, 12),
+        child: Row(children: [
+          leading,
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(label, style: theme.textTheme.titleSmall),
+              const SizedBox(height: 4),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(formatMoney(amount), style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600)),
+              ),
+              const SizedBox(height: 4),
+              Text(detail, style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+            ]),
+          ),
+          const SizedBox(width: 8),
+          SizedBox.square(dimension: 48, child: trailing),
+        ]),
+      ),
     );
   }
 }
@@ -176,7 +218,8 @@ class AccountTile extends StatelessWidget {
 /// and transfers, newest first. Tapping a transfer edits it.
 class AccountScreen extends StatefulWidget {
   const AccountScreen({super.key, required this.accountId});
-  final int accountId;
+  const AccountScreen.total({super.key}) : accountId = null;
+  final int? accountId;
 
   @override
   State<AccountScreen> createState() => _AccountScreenState();
@@ -185,6 +228,7 @@ class AccountScreen extends StatefulWidget {
 class _AccountScreenState extends State<AccountScreen> with DataAware {
   Account? _account;
   Map<int, String> _names = const {};
+  Set<int> _closed = const {};
   List<Transaction> _entries = const [];
   List<Transfer> _transfers = const [];
   ({int income, int expense}) _month = (income: 0, expense: 0);
@@ -204,15 +248,31 @@ class _AccountScreenState extends State<AccountScreen> with DataAware {
     final id = widget.accountId;
     final now = DateTime.now();
     final accounts = await repo.accounts();
-    final entries = await repo.transactions(accountId: id, limit: 1 << 30);
-    final transfers = await repo.transfers(accountId: id);
-    final month = await repo.totals(DateTime(now.year, now.month), now, accountId: id);
+    final current = accounts.where((a) => a.id == id).firstOrNull;
+    final target = id == null ? Account.totalHistory : current?.uid;
+    final selected = AppSettings.balanceAccounts.value;
+    final sources = accounts.where((a) {
+      if (a.id == id) return true;
+      if (a.closed) return current?.closed != true && target != null && a.historyTarget == target;
+      return id == null && selected.contains(a.uid);
+    });
+    // Read each ledger once. Both ends of a transfer can appear in the same view.
+    final entries = <Transaction>[];
+    final transfers = <int, Transfer>{};
+    for (final source in sources) {
+      entries.addAll(await repo.transactions(accountId: source.id, limit: 1 << 30));
+      for (final t in await repo.transfers(accountId: source.id)) {
+        transfers[t.id] = t;
+      }
+    }
+    final month = id == null ? (income: 0, expense: 0) : await repo.totals(DateTime(now.year, now.month), now, accountId: id);
     if (!mounted) return;
     setState(() {
-      _account = accounts.where((a) => a.id == id).firstOrNull;
+      _account = current;
+      _closed = {for (final a in accounts) if (a.closed) a.id};
       _names = {for (final a in accounts) a.id: a.name};
       _entries = entries;
-      _transfers = transfers;
+      _transfers = transfers.values.toList();
       _month = month;
       _loading = false;
     });
@@ -225,7 +285,12 @@ class _AccountScreenState extends State<AccountScreen> with DataAware {
     final a = _account;
     if (_loading) return Scaffold(appBar: AppBar(), body: const LoadingView());
     // Deleted meanwhile, maybe on another device.
-    if (a == null) return Scaffold(appBar: AppBar(), body: Center(child: Text(l.accountGone)));
+    if (a == null && widget.accountId != null) return Scaffold(appBar: AppBar(), body: Center(child: Text(l.accountGone)));
+
+    String sourceName(int? id) {
+      final name = _names[id] ?? '—';
+      return _closed.contains(id) ? l.accountClosedName(name) : name;
+    }
 
     // Entries and transfers in one list, newest first.
     final rows = <({DateTime date, Widget tile})>[
@@ -238,7 +303,7 @@ class _AccountScreenState extends State<AccountScreen> with DataAware {
               child: Icon(t.type == 'income' ? Icons.arrow_upward : Icons.arrow_downward, size: 18, color: t.type == 'income' ? Theme.of(context).income : null),
             ),
             title: Text(t.description.isEmpty ? (t.merchant ?? (t.type == 'income' ? l.income : l.expense)) : t.description),
-            subtitle: Text([?t.merchant, DateFormat.MMMd().format(t.date)].join(' · ')),
+            subtitle: Text([if (a == null || t.accountId != a.id) sourceName(t.accountId), ?t.merchant, DateFormat.MMMd().format(t.date)].join(' · ')),
             trailing: Text(formatMoney(t.type == 'income' ? t.amountFils : -t.amountFils, showSign: t.type == 'income'),
                 style: TextStyle(fontWeight: FontWeight.w600, color: t.type == 'income' ? Theme.of(context).income : null)),
           ),
@@ -248,14 +313,25 @@ class _AccountScreenState extends State<AccountScreen> with DataAware {
           date: t.date,
           tile: ListTile(
             leading: CircleAvatar(backgroundColor: theme.colorScheme.primaryContainer, child: Icon(Icons.swap_horiz, size: 18, color: theme.colorScheme.onPrimaryContainer)),
-            title: Text(t.fromId == a.id ? l.transferToAccount(_names[t.toId] ?? '—') : l.transferFromAccount(_names[t.fromId] ?? '—')),
+            title: Text(a != null && t.fromId == a.id
+                ? l.transferToAccount(sourceName(t.toId))
+                : a != null && t.toId == a.id
+                    ? l.transferFromAccount(sourceName(t.fromId))
+                    : '${sourceName(t.fromId)} → ${sourceName(t.toId)}'),
             subtitle: Text([l.transfer, ?t.note, DateFormat.MMMd().format(t.date)].join(' · ')),
-            trailing: Text(formatMoney(t.fromId == a.id ? -t.amountFils : t.amountFils, showSign: t.toId == a.id),
+            trailing: Text(formatMoney(t.fromId == a?.id ? -t.amountFils : t.amountFils, showSign: t.toId == a?.id),
                 style: TextStyle(fontWeight: FontWeight.w600, color: theme.colorScheme.primary)),
-            onTap: () => showTransferSheet(context, existing: t),
+            onTap: a != null && !a.closed && (t.fromId == a.id || t.toId == a.id) ? () => showTransferSheet(context, existing: t) : null,
           ),
         ),
     ]..sort((x, y) => y.date.compareTo(x.date));
+
+    if (a == null) {
+      return Scaffold(
+        appBar: AppBar(title: Text(l.totalHistory)),
+        body: rows.isEmpty ? Center(child: Text(l.noTransactionsYet)) : ListView.builder(itemCount: rows.length, itemBuilder: (_, i) => rows[i].tile),
+      );
+    }
 
     final open = !a.closed;
     return Scaffold(

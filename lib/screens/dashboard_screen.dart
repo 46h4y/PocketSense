@@ -388,31 +388,41 @@ class _DashboardScreenState extends State<DashboardScreen> with DataAware {
   Widget _accountsCard(ThemeData theme) {
     final l = context.l10n;
     final open = [for (final a in _accounts) if (!a.closed) a];
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      ListTile(
-        contentPadding: EdgeInsets.zero,
-        title: Text(l.accounts, style: theme.textTheme.titleMedium),
-        trailing: const Icon(Icons.chevron_right),
-        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AccountsScreen())),
-      ),
-      AccountBars(accounts: _accounts),
-      Padding(
-        padding: const EdgeInsets.only(top: 8),
-        child: LayoutBuilder(builder: (_, box) {
-          final add = OutlinedButton.icon(onPressed: () => showAccountForm(context), icon: const Icon(Icons.add), label: Text(l.newAccount));
-          if (open.length < 2) return add;
-          final transfer = FilledButton.icon(onPressed: () => showTransferSheet(context), icon: const Icon(Icons.swap_horiz), label: Text(l.transfer));
-          // Side by side only if neither label would wrap in half the row
-          // (#31: a 360-wide phone). 66 is Material 3's padding, icon and
-          // gap around an icon button's label at 1×; less when text is larger.
-          final half = (box.maxWidth - 8) / 2;
-          final fits = [l.transfer, l.newAccount].every((t) => _textWidth(t, theme.textTheme.labelLarge!) + 66 <= half);
-          return fits
-              ? Row(children: [Expanded(child: transfer), const SizedBox(width: 8), Expanded(child: add)])
-              : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [transfer, const SizedBox(height: 8), add]);
-        }),
-      ),
-    ]);
+    return Card(
+      margin: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        InkWell(
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AccountsScreen())),
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Row(children: [
+              Icon(Icons.account_balance_wallet_outlined, size: 18, color: theme.colorScheme.primary),
+              const SizedBox(width: 6),
+              Expanded(child: Text(l.accounts, style: theme.textTheme.titleSmall)),
+              const Icon(Icons.chevron_right, size: 20),
+            ]),
+          ),
+        ),
+        AccountBars(accounts: _accounts),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+          child: LayoutBuilder(builder: (_, box) {
+            final add = OutlinedButton.icon(onPressed: () => showAccountForm(context), icon: const Icon(Icons.add), label: Text(l.newAccount));
+            if (open.length < 2) return add;
+            final transfer = FilledButton.icon(onPressed: () => showTransferSheet(context), icon: const Icon(Icons.swap_horiz), label: Text(l.transfer));
+            // Side by side only if neither label would wrap in half the row
+            // (#31: a 360-wide phone). 66 is Material 3's padding, icon and
+            // gap around an icon button's label at 1×; less when text is larger.
+            final half = (box.maxWidth - 8) / 2;
+            final fits = [l.transfer, l.newAccount].every((t) => _textWidth(t, theme.textTheme.labelLarge!) + 66 <= half);
+            return fits
+                ? Row(children: [Expanded(child: transfer), const SizedBox(width: 8), Expanded(child: add)])
+                : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [transfer, const SizedBox(height: 8), add]);
+          }),
+        ),
+      ]),
+    );
   }
 
   Widget _loansCard(ThemeData theme) {

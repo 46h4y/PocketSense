@@ -60,7 +60,7 @@ void main() {
     AppSettings.balanceAccounts.value = {};
     await AppSettings.load();
     expect(AppSettings.selectedBalance(await repo.accounts()), 400);
-    await repo.closeAccount(bank.id, intoId: cash.id);
+    await repo.closeAccount(bank.id);
     expect(AppSettings.selectedBalance(await repo.accounts()), isNull);
   });
 
@@ -97,34 +97,34 @@ void main() {
     expect(() => repo.insertTransfer(fromId: cash, toId: cash, amountFils: 1, date: day), throwsArgumentError);
   });
 
-  test('closing moves the money left and the recurring items, and the target becomes the default', () async {
+  test('closing archives money, pauses recurrence and links history without transferring cash', () async {
     final cash = (await account('Cash')).id;
-    final bank = await repo.insertAccount(name: 'Arab Bank', kind: 'bank');
+    final bank = await repo.insertAccount(name: 'Bank', kind: 'bank', openingFils: 700);
     await earn(185500, accountId: cash);
     await repo.insertRecurring(description: 'Rent', amountFils: 450000, frequency: 'monthly', anchorDate: day, accountId: cash);
-
-    await expectLater(repo.closeAccount(cash), throwsArgumentError, reason: 'money and an item to move, nowhere to go');
-    await repo.closeAccount(cash, intoId: bank);
-
-    expect((await account('Cash')).closed, isTrue);
-    expect((await account('Cash')).balanceFils, 0);
-    expect((await account('Arab Bank')).balanceFils, 185500);
-    expect((await repo.recurring()).single.accountId, bank, reason: 'nothing posts into a hidden account');
+    await repo.closeAccount(cash, historyTarget: (await account('Bank')).uid);
+    final archived = await account('Cash');
+    expect(archived.closed, isTrue);
+    expect(archived.historyTarget, (await account('Bank')).uid);
+    expect(archived.balanceFils, 185500);
+    expect((await account('Bank')).balanceFils, 700);
+    expect(await repo.transfers(), isEmpty);
+    expect((await repo.recurring()).single.active, isFalse);
+    expect((await repo.recurring()).single.accountId, cash);
     expect(await repo.defaultAccountId(), bank);
-    expect((await repo.totals(DateTime(2026), DateTime(2027))).income, 185500, reason: 'the move is a transfer: totals unchanged');
+    expect((await repo.totals(DateTime(2026), DateTime(2027))).income, 185500);
+    await repo.reopenAccount(cash);
+    expect((await account('Cash')).historyTarget, isNull);
+    expect((await repo.recurring()).single.active, isFalse);
   });
 
-  test('closing a card that is owed pays it off from the target instead', () async {
+  test('closing debt with total history never charges another account', () async {
     final card = await repo.insertAccount(name: 'Visa card', kind: 'card');
-    final bank = await repo.insertAccount(name: 'Arab Bank', kind: 'bank', openingFils: 500000);
     await spend(120000, accountId: card);
-
-    await repo.closeAccount(card, intoId: bank);
-
-    expect((await account('Visa card')).balanceFils, 0);
-    expect((await account('Arab Bank')).balanceFils, 380000);
-    final t = (await repo.transfers()).single;
-    expect([t.fromId, t.toId, t.amountFils], [bank, card, 120000]);
+    await repo.closeAccount(card, historyTarget: Account.totalHistory);
+    expect((await account('Visa card')).historyTarget, Account.totalHistory);
+    expect((await account('Cash')).balanceFils, 0);
+    expect(await repo.transfers(), isEmpty);
   });
 
   test('deleting moves entries, recurring items and the opening balance, so no money is lost', () async {

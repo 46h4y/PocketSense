@@ -99,8 +99,11 @@ class _ManageAccountsScreenState extends State<ManageAccountsScreen> with DataAw
                 onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AccountScreen(accountId: a.id))),
               ),
         ],
-        const SizedBox(height: 12),
-        Text(l.closedAccountsNote, style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.outline)),
+        if (_showClosed && closed.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Text(l.closedAccountsNote, style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+          ),
       ]),
     );
   }
@@ -281,43 +284,59 @@ class _AccountFormState extends State<_AccountForm> {
 // money blind.
 String _money(int fils) => formatMoney(fils, showHidden: true);
 
-/// Close: money left (or owed) and recurring items go to an account picked
-/// here; nothing to move, it just asks.
+/// Closing only archives. Moving funds requires the separate move dialog.
 Future<void> _closeAccount(BuildContext context, Account a, List<Account> accounts) async {
   final repo = FinanceRepo();
-  final recurring = (await repo.recurring()).where((r) => r.accountId == a.id).length;
-  final targets = [for (final t in accounts) if (!t.closed && t.id != a.id) t];
-  final needsTarget = a.balanceFils != 0 || recurring > 0;
+  final recurring = (await repo.recurring()).where((r) => r.accountId == a.id && r.active).length;
   if (!context.mounted) return;
-  final into = await showDialog<int>(
+  final l = context.l10n;
+  var target = '';
+  final confirmed = await showDialog<bool>(
     context: context,
-    builder: (ctx) => _TargetDialog(
-      title: ctx.l10n.closeAccountTitle(a.name),
-      intro: a.balanceFils > 0
-          ? ctx.l10n.closeAccountMoney(a.name, _money(a.balanceFils))
-          : a.balanceFils < 0
-              ? ctx.l10n.closeAccountOwes(a.name, _money(-a.balanceFils))
-              : null,
-      notes: [
-        if (recurring > 0) ctx.l10n.closeAccountRecurring(recurring),
-        ctx.l10n.closeAccountKeeps,
-      ],
-      targets: needsTarget ? targets : const [],
-      delta: a.balanceFils,
-      confirm: ctx.l10n.closeAccountConfirm,
-      danger: false,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, update) => AlertDialog(
+        scrollable: true,
+        title: Text(l.closeAccountTitle(a.name)),
+        content: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+          if (a.balanceFils != 0) ...[
+            Text(a.balanceFils > 0 ? l.closeAccountMoney(a.name, _money(a.balanceFils)) : l.closeAccountOwes(a.name, _money(-a.balanceFils))),
+            const SizedBox(height: 12),
+          ],
+          if (recurring > 0) ...[
+            Text(l.closeAccountRecurring(recurring)),
+            const SizedBox(height: 12),
+          ],
+          Text(l.closeAccountKeeps),
+          const SizedBox(height: 16),
+          Text(l.historyDestination, style: Theme.of(ctx).textTheme.titleSmall),
+          RadioGroup<String>(
+            groupValue: target,
+            onChanged: (v) => update(() => target = v ?? ''),
+            child: Column(children: [
+              for (final item in [
+                ('', l.closedOnly),
+                (Account.totalHistory, l.totalHistory),
+                for (final t in accounts) if (!t.closed && t.id != a.id) (t.uid, t.name),
+              ])
+                RadioListTile<String>(value: item.$1, title: Text(item.$2), contentPadding: EdgeInsets.zero),
+            ]),
+          ),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(l.cancel)),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(l.closeAccountConfirm)),
+        ],
+      ),
     ),
   );
-  if (into == null) return;
+  if (confirmed != true) return;
   try {
-    await repo.closeAccount(a.id, intoId: needsTarget ? into : null);
+    await repo.closeAccount(a.id, historyTarget: target.isEmpty ? null : target);
   } catch (e) {
     if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.l10n.saveFailed('$e'))));
   }
 }
 
-/// Delete: everything in it moves to an account picked here, so nothing is
-/// lost; closing instead is offered first.
 Future<void> removeAccount(BuildContext context, Account a, List<Account> accounts) async {
   final repo = FinanceRepo();
   final empty = await repo.isEmptyAccount(a.id);
@@ -332,7 +351,6 @@ Future<void> removeAccount(BuildContext context, Account a, List<Account> accoun
         targets: const [],
         delta: 0,
         confirm: ctx.l10n.deleteAccount,
-        danger: true,
       ),
     );
     if (confirmed == null) return;
@@ -369,7 +387,6 @@ Future<void> removeAccount(BuildContext context, Account a, List<Account> accoun
       targets: targets,
       delta: a.balanceFils,
       confirm: ctx.l10n.deleteAccountConfirm,
-      danger: true,
     ),
   );
   if (into == null) return;
@@ -380,7 +397,7 @@ Future<void> removeAccount(BuildContext context, Account a, List<Account> accoun
   }
 }
 
-/// Close's and Delete's dialog: pick where things go, with each target's
+/// Delete confirmation: pick where things go, with each target's
 /// balance before and after. No [targets]: a plain confirm. Pops the
 /// target's id, or 0 when there's none to pick.
 class _TargetDialog extends StatefulWidget {
@@ -391,7 +408,6 @@ class _TargetDialog extends StatefulWidget {
     required this.targets,
     required this.delta,
     required this.confirm,
-    required this.danger,
   });
   final String title;
   final String? intro;
@@ -399,14 +415,13 @@ class _TargetDialog extends StatefulWidget {
   final List<Account> targets;
   final int delta;
   final String confirm;
-  final bool danger;
 
   @override
   State<_TargetDialog> createState() => _TargetDialogState();
 }
 
 class _TargetDialogState extends State<_TargetDialog> {
-  late int? _into = widget.danger ? null : widget.targets.firstOrNull?.id;
+  int? _into;
 
   @override
   Widget build(BuildContext context) {
@@ -439,7 +454,7 @@ class _TargetDialogState extends State<_TargetDialog> {
       actions: [
         TextButton(onPressed: () => Navigator.pop(context), child: Text(l.cancel)),
         FilledButton(
-          style: widget.danger ? FilledButton.styleFrom(backgroundColor: theme.colorScheme.error, foregroundColor: theme.colorScheme.onError) : null,
+          style: FilledButton.styleFrom(backgroundColor: theme.colorScheme.error, foregroundColor: theme.colorScheme.onError),
           onPressed: widget.targets.isEmpty ? () => Navigator.pop(context, 0) : (_into == null ? null : () => Navigator.pop(context, _into)),
           child: Text(widget.confirm),
         ),

@@ -722,7 +722,7 @@ class FinanceRepo {
   Future<List<Account>> accounts() async {
     final store = await _db;
     final rows = await store.db.rawQuery('''
-      SELECT a.id, a.uid, a.name, a.kind, a.opening_fils, a.closed,
+      SELECT a.id, a.uid, a.name, a.kind, a.opening_fils, a.closed, h.v AS history_target,
         a.opening_fils
           + coalesce((SELECT sum(CASE t.type WHEN 'income' THEN t.amount_fils ELSE -t.amount_fils END)
                       FROM transactions t WHERE t.account_id = a.id), 0)
@@ -730,6 +730,7 @@ class FinanceRepo {
           - coalesce((SELECT sum(amount_fils) FROM transfers WHERE from_account_id = a.id), 0) AS balance,
         (SELECT count(*) FROM transactions t WHERE t.account_id = a.id) AS entries
       FROM accounts a
+      LEFT JOIN meta h ON a.closed = 1 AND h.k = 'history.' || a.uid
       ORDER BY a.closed, a.id
     ''');
     return [
@@ -740,6 +741,7 @@ class FinanceRepo {
           name: m['name'] as String? ?? '',
           kind: Account.kinds.contains(m['kind']) ? m['kind'] as String : 'cash',
           openingFils: m['opening_fils'] as int? ?? 0,
+          historyTarget: m['history_target'] as String?,
           closed: (m['closed'] as int? ?? 0) == 1,
           balanceFils: m['balance'] as int? ?? 0,
           entries: m['entries'] as int? ?? 0,
@@ -774,44 +776,37 @@ class FinanceRepo {
     await AppSettings.setDefaultAccount(uid);
   }
 
-  Future<void> reopenAccount(int id) async => (await _db).updateRow('accounts', id, {'closed': 0});
-
-  /// Closes an account: kept with its history, hidden from Home, pickers and
-  /// Transfer. Money left in it moves to [intoId] first, as a transfer (a
-  /// negative balance, a card's debt, is paid from [intoId] instead), and so
-  /// do its recurring items, so nothing posts into a hidden account. [intoId]
-  /// also becomes the default if this one was. The last open account can't
-  /// be closed.
-  Future<void> closeAccount(int id, {int? intoId}) async {
+  Future<void> reopenAccount(int id) async {
     final store = await _db;
-    final all = await accounts();
-    final account = all.firstWhere((a) => a.id == id);
-    final open = all.where((a) => !a.closed).toList();
-    if (account.closed) return;
-    if (open.length <= 1) throw StateError('The last open account can\'t be closed');
-    final recurring = await store.selectRows('recurring_expenses', where: 'account_id = ?', whereArgs: [id]);
-    final needsTarget = account.balanceFils != 0 || recurring.isNotEmpty;
-    if (needsTarget && !open.any((a) => a.id == intoId && a.id != id)) {
-      throw ArgumentError('An open account to move the balance and recurring items into is needed');
-    }
+    await store.write((txn) async {
+      await txn.rawDelete("DELETE FROM meta WHERE k = 'history.' || (SELECT uid FROM accounts WHERE id = ?)", [id]);
+      await store.updateIn(txn, 'accounts', id, {'closed': 0});
+    });
+  }
+
+  /// Archiving changes neither the ledger nor any other account's balance.
+  /// History links are local display preferences stored alongside the database.
+  Future<void> closeAccount(int id, {String? historyTarget}) async {
+    final store = await _db;
     final wasDefault = await defaultAccountId() == id;
     await store.write((txn) async {
-      if (account.balanceFils != 0) {
-        final out = account.balanceFils > 0;
-        await store.insertIn(txn, 'transfers', {
-          'from_account_id': out ? id : intoId,
-          'to_account_id': out ? intoId : id,
-          'amount_fils': account.balanceFils.abs(),
-          'date': _isoDate(DateTime.now()),
-          'created_at': LocalStore.nowIso(),
-        });
+      final account = (await txn.query('accounts', where: 'id = ?', whereArgs: [id])).single;
+      if (account['closed'] == 1) return;
+      final targets = await txn.query('accounts', columns: ['uid'], where: 'closed = 0 AND id != ?', whereArgs: [id]);
+      if (targets.isEmpty) throw StateError('The last open account cannot be closed');
+      if (historyTarget != null && historyTarget != Account.totalHistory && !targets.any((t) => t['uid'] == historyTarget)) {
+        throw ArgumentError('Choose an open account for history');
       }
+      final recurring = await txn.query('recurring_expenses', columns: ['id'], where: 'account_id = ? AND active = 1', whereArgs: [id]);
       for (final r in recurring) {
-        await store.updateIn(txn, 'recurring_expenses', r['id'] as int, {'account_id': intoId});
+        await store.updateIn(txn, 'recurring_expenses', r['id'] as int, {'active': 0});
       }
+      final key = "history.${account['uid']}";
+      await txn.delete('meta', where: 'k = ?', whereArgs: [key]);
+      if (historyTarget != null) await txn.insert('meta', {'k': key, 'v': historyTarget});
       await store.updateIn(txn, 'accounts', id, {'closed': 1});
     });
-    if (wasDefault && intoId != null) await setDefaultAccount(intoId);
+    if (wasDefault) await setDefaultAccount(await defaultAccountId());
   }
 
   static const _emptyAccount = '''
